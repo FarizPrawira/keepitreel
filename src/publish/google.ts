@@ -59,6 +59,8 @@ export interface YouTubePostOptions {
    * phone verification (custom thumbnails are an intermediate feature).
    */
   thumbnail?: string;
+  /** Discloses altered or synthetic content, which YouTube labels as such. */
+  aiGenerated?: boolean;
 }
 
 /** Google sign-in (a Desktop OAuth client) for YouTube Shorts. */
@@ -123,7 +125,7 @@ export class YouTubeShorts extends Platform<GoogleAccount> {
   }
 
   async upload({ account, file, size, text, log, publishAt, options }: UploadArgs<GoogleAccount>): Promise<UploadResult> {
-    const { paidPromotion: paid = false, thumbnail } = (options ?? {}) as YouTubePostOptions;
+    const { paidPromotion: paid = false, thumbnail, aiGenerated = false } = (options ?? {}) as YouTubePostOptions;
     const accessToken = await this.provider.accessToken(account);
     const { categoryId, language } = this.provider.options;
     // Viewers whose YouTube is set to one of these languages see that title. The description
@@ -149,9 +151,11 @@ export class YouTubeShorts extends Platform<GoogleAccount> {
           ...(language ? { defaultLanguage: language, defaultAudioLanguage: language } : {}),
         },
         // A scheduled video stays private until YouTube makes it public at publishAt.
-        status: publishAt
-          ? { privacyStatus: "private", publishAt: publishAt.toISOString(), selfDeclaredMadeForKids: false }
-          : { privacyStatus: "public", selfDeclaredMadeForKids: false },
+        status: {
+          ...(publishAt ? { privacyStatus: "private", publishAt: publishAt.toISOString() } : { privacyStatus: "public" }),
+          selfDeclaredMadeForKids: false,
+          ...(aiGenerated ? { containsSyntheticMedia: true } : {}),
+        },
         ...(translated.length ? { localizations } : {}),
         ...(paid ? { paidProductPlacementDetails: { hasPaidProductPlacement: true } } : {}),
       }),

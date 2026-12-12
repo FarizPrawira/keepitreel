@@ -831,3 +831,94 @@ describe("paid promotion labels", () => {
     });
   });
 });
+
+describe("AI labels", () => {
+  const dir = mkdtempSync(join(tmpdir(), "keepitreel-ai-"));
+  const file = join(dir, "video.mp4");
+  writeFileSync(file, Buffer.alloc(2048));
+  const args = { save: () => {}, file, size: 2048, text: { title: "Title", caption: "Caption" }, log: () => {}, publishAt: null };
+  const meta = () => new MetaProvider({ appId: "a", appSecret: "s" });
+  const account = { page: { id: "1", name: "Page", token: "t" }, instagram: { id: "2", username: "shop" } };
+  const facebookReplies = () => [reply({ video_id: "v1", upload_url: "https://rupload.example/v1" }), reply({ success: true }), reply({ success: true })];
+  const instagramReplies = () =>
+    [reply({ id: "c1", uri: "https://rupload.example/c1" }), reply({ success: true }), reply({ status_code: "FINISHED" }), reply({ id: "m1" }), reply({ permalink: "https://www.instagram.com/reel/x/" })];
+
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  describe("when Facebook Reels is asked for the label", () => {
+    it("should send is_ai_generated with the finish step", async () => {
+      const fetch = stubFetch(...facebookReplies());
+      await meta().platforms[0]!.upload({ ...args, account, options: { aiGenerated: true } });
+      const form = new URLSearchParams(fetch.mock.calls[2]![1].body);
+      expect(form.get("upload_phase")).toBe("finish");
+      expect(form.get("is_ai_generated")).toBe("true");
+    });
+
+    it("should leave it out when not asked", async () => {
+      const fetch = stubFetch(...facebookReplies());
+      await meta().platforms[0]!.upload({ ...args, account });
+      expect(new URLSearchParams(fetch.mock.calls[2]![1].body).has("is_ai_generated")).toBe(false);
+    });
+  });
+
+  describe("when Instagram Reels is asked for the label", () => {
+    it("should send is_ai_generated with the container", async () => {
+      const fetch = stubFetch(...instagramReplies());
+      await meta().platforms[1]!.upload({ ...args, account, options: { aiGenerated: true } });
+      expect(new URLSearchParams(fetch.mock.calls[0]![1].body).get("is_ai_generated")).toBe("true");
+    });
+
+    it("should leave it out when not asked", async () => {
+      const fetch = stubFetch(...instagramReplies());
+      await meta().platforms[1]!.upload({ ...args, account });
+      expect(new URLSearchParams(fetch.mock.calls[0]![1].body).has("is_ai_generated")).toBe(false);
+    });
+  });
+
+  describe("when YouTube is asked for the label", () => {
+    const youtube = () => new GoogleProvider({ clientId: "id", clientSecret: "secret" }).platforms[0]!;
+    const account = { refreshToken: "r", channel: { id: "UC1", name: "Channel" } };
+    const replies = () => [
+      reply({ access_token: "a" }),
+      new Response(null, { status: 200, headers: { location: "https://upload.example/v1" } }),
+      reply({ id: "v1", status: { privacyStatus: "public" } }),
+    ];
+
+    it("should send containsSyntheticMedia in the status", async () => {
+      const fetch = stubFetch(...replies());
+      await youtube().upload({ ...args, account, options: { aiGenerated: true } });
+      expect(JSON.parse(fetch.mock.calls[1]![1].body).status).toEqual({ privacyStatus: "public", selfDeclaredMadeForKids: false, containsSyntheticMedia: true });
+    });
+
+    it("should leave it out when not asked", async () => {
+      const fetch = stubFetch(...replies());
+      await youtube().upload({ ...args, account });
+      expect(JSON.parse(fetch.mock.calls[1]![1].body).status).toEqual({ privacyStatus: "public", selfDeclaredMadeForKids: false });
+    });
+  });
+
+  describe("when TikTok is asked for the label", () => {
+    const tiktok = () => new TikTokProvider({ clientKey: "key", clientSecret: "secret" }).platforms[0]!;
+    const account = { accessToken: "a", refreshToken: "r", expiresAt: Date.now() + 3_600_000, name: "Me" };
+    const ok = { error: { code: "ok" } };
+    const replies = () => [
+      reply({ data: { publish_id: "p1", upload_url: "https://upload.example/p1" }, ...ok }),
+      new Response(null, { status: 201 }),
+      reply({ data: { status: "PUBLISH_COMPLETE", publicaly_available_post_id: [7] }, ...ok }),
+      reply({ data: { creator_username: "me", privacy_level_options: ["PUBLIC_TO_EVERYONE"] }, ...ok }),
+    ];
+    const direct = { mode: "direct", privacy: "PUBLIC_TO_EVERYONE" };
+
+    it("should send is_aigc in a direct post's post_info", async () => {
+      const fetch = stubFetch(...replies());
+      await tiktok().upload({ ...args, account, options: { ...direct, aiGenerated: true } });
+      expect(JSON.parse(fetch.mock.calls[0]![1].body).post_info.is_aigc).toBe(true);
+    });
+
+    it("should leave it out when not asked", async () => {
+      const fetch = stubFetch(...replies());
+      await tiktok().upload({ ...args, account, options: direct });
+      expect(JSON.parse(fetch.mock.calls[0]![1].body).post_info).not.toHaveProperty("is_aigc");
+    });
+  });
+});
