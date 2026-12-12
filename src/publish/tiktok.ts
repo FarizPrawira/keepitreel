@@ -87,6 +87,8 @@ export interface TikTokPostOptions {
   disclose?: boolean;
   yourBrand?: boolean;
   branded?: boolean;
+  /** Labels the post "Creator labeled as AI-generated". Direct posts only: a draft is labelled in the TikTok app. */
+  aiGenerated?: boolean;
 }
 
 const tokens = (t: Json) => ({ accessToken: t.access_token, refreshToken: t.refresh_token, expiresAt: Date.now() + t.expires_in * 1000 });
@@ -260,5 +262,6 @@ function postInfo(text: PublishText, o: TikTokPostOptions) {
     disable_stitch: !o.allowStitch,
     brand_organic_toggle: !!(o.disclose && o.yourBrand),
     brand_content_toggle: !!(o.disclose && o.branded),
+    ...(o.aiGenerated ? { is_aigc: true } : {}),
   };
 }

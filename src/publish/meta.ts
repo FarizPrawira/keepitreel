@@ -65,12 +65,21 @@ export interface MetaOptions {
   pageId?: string;
 }
 
+export interface FacebookReelsPostOptions {
+  /** Shows Meta's "AI info" label: the reel has realistic AI-generated or altered video or audio. */
+  aiGenerated?: boolean;
+}
+
 export interface InstagramPostOptions {
   /** Shows the "Paid partnership" label. The account needs Instagram's branded content tools. */
   paidPartnership?: boolean;
   /** Instagram user ids of up to 2 brands to name in the label. */
   sponsorIds?: string[];
+  /** Shows Meta's "AI info" label: the reel has realistic AI-generated or altered video or audio. */
+  aiGenerated?: boolean;
 }
+
+const aiLabel = (o?: { aiGenerated?: boolean }) => (o?.aiGenerated ? { is_ai_generated: "true" } : {});
 
 const MAX_SPONSORS = 2;
 
@@ -197,7 +206,8 @@ export class FacebookReels extends Platform<MetaAccount> {
     return granted(account, "read_insights") ? null : NO_INSIGHTS;
   }
 
-  async upload({ account, file, size, text, publishAt }: UploadArgs<MetaAccount>): Promise<UploadResult> {
+  async upload({ account, file, size, text, publishAt, options }: UploadArgs<MetaAccount>): Promise<UploadResult> {
+    const o = options as FacebookReelsPostOptions | undefined;
     const { id: pageId, token } = account.page;
     const start = await api(`${GRAPH}/${pageId}/video_reels`, { method: "POST", form: { upload_phase: "start", access_token: token } });
     await this.provider.sendFile(start.upload_url, token, file, size);
@@ -206,7 +216,7 @@ export class FacebookReels extends Platform<MetaAccount> {
       : { video_state: "PUBLISHED" };
     await api(`${GRAPH}/${pageId}/video_reels`, {
       method: "POST",
-      form: { upload_phase: "finish", video_id: start.video_id, ...when, description: text.caption, access_token: token },
+      form: { upload_phase: "finish", video_id: start.video_id, ...when, description: text.caption, ...aiLabel(o), access_token: token },
     });
     return { url: `https://www.facebook.com/reel/${start.video_id}`, note: publishAt ? null : "Facebook may take a few minutes to process it" };
   }
@@ -276,7 +286,7 @@ export class InstagramReels extends Platform<MetaAccount> {
     for (let tries = 0; ; tries++) {
       container = await api(`${GRAPH}/${igId}/media`, {
         method: "POST",
-        form: { media_type: "REELS", upload_type: "resumable", caption: text.caption, share_to_feed: "true", ...partnership, access_token: token },
+        form: { media_type: "REELS", upload_type: "resumable", caption: text.caption, share_to_feed: "true", ...partnership, ...aiLabel(o), access_token: token },
       });
       try {
         await this.provider.sendFile(container.uri, token, file, size);

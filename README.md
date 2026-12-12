@@ -425,7 +425,7 @@ Returns a `Promise` of an error message, or `null` when a video can go. Checks t
 |---|---|---|
 | `platforms` | `string[]` | Platform names |
 | `seconds` | `number` | Length of the video |
-| `options` | `Record<string, unknown>` | Each platform's post screen settings, by platform name. See [TikTok](#tiktok-post-settings) and [paid promotion](#paid-promotion-labels) |
+| `options` | `Record<string, unknown>` | Each platform's post screen settings, by platform name. See [TikTok](#tiktok-post-settings), [paid promotion](#paid-promotion-labels) and [AI labels](#ai-labels) |
 | `publishAt` | `string \| null` | An ISO date and time 10 minutes to 29 days ahead, on platforms that schedule |
 
 #### .publish(options)
@@ -525,6 +525,7 @@ Pass the screen's choices to `.check()` and `.publish()` as `options.tiktok`:
 | `privacy` | One of `privacyOptions` |
 | `allowComment`, `allowDuet`, `allowStitch` | Off unless turned on |
 | `disclose` | Whether the post promotes something; then `yourBrand`, `branded` or both |
+| `aiGenerated` | Labels a direct post "Creator labeled as AI-generated". See [AI labels](#ai-labels) |
 
 ### TikTok videos
 
@@ -545,6 +546,16 @@ YouTube's docs do not list the paid promotion flag as settable on upload. keepit
 Instagram refuses the post when the account has not turned on branded content tools. A brand that has not approved the account shows as "Paid partnership" until it does.
 
 Facebook's Reels API has no branded content field, so label Facebook Reels on Facebook after posting.
+
+### AI labels
+
+Pass `aiGenerated: true` in a platform's options to show its AI label on the video. Each platform asks for it on realistic AI-generated or altered video or audio, such as a synthetic voice, and the label is set with the upload.
+
+| Platform | Sent as | Label |
+|---|---|---|
+| `facebook`, `instagram` | `is_ai_generated` | Meta's "AI info". Meta may limit the reach of unlabelled realistic AI content |
+| `youtube` | `status.containsSyntheticMedia` | "Altered or synthetic content" |
+| `tiktok` | `post_info.is_aigc` | "Creator labeled as AI-generated", on direct posts only. TikTok's inbox upload has no such field, so label a draft in the TikTok app when you post it |
 
 ### YouTube thumbnail
 

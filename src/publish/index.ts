@@ -21,7 +21,7 @@ export type {
 export { GoogleProvider, YouTubeShorts } from "./google.js";
 export type { GoogleAccount, GoogleOptions, YouTubePostOptions } from "./google.js";
 export { MetaProvider, FacebookReels, InstagramReels, FacebookPosts, InstagramPosts } from "./meta.js";
-export type { MetaAccount, MetaOptions, InstagramPostOptions } from "./meta.js";
+export type { MetaAccount, MetaOptions, FacebookReelsPostOptions, InstagramPostOptions } from "./meta.js";
 export { TikTokProvider, TikTok } from "./tiktok.js";
 export type { TikTokAccount, TikTokOptions, CreatorInfo, TikTokPostOptions, TikTokVideo } from "./tiktok.js";
 export { PublishError } from "./errors.js";
